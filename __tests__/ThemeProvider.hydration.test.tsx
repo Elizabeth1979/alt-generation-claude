@@ -24,17 +24,35 @@ function serverMarkup() {
   return renderToString(<App />);
 }
 
-function mockSystemTheme(isDark: boolean) {
-  window.matchMedia = jest.fn().mockImplementation((query: string) => ({
-    matches: isDark,
-    media: query,
+function mockSystemTheme(initiallyDark: boolean) {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>();
+  const mediaQuery = {
+    matches: initiallyDark,
+    media: "(prefers-color-scheme: dark)",
     onchange: null,
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
+    addEventListener: jest.fn(
+      (_event: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.add(listener);
+      }
+    ),
+    removeEventListener: jest.fn(
+      (_event: string, listener: (event: MediaQueryListEvent) => void) => {
+        listeners.delete(listener);
+      }
+    ),
     addListener: jest.fn(),
     removeListener: jest.fn(),
     dispatchEvent: jest.fn(),
-  }));
+  };
+  window.matchMedia = jest.fn().mockReturnValue(mediaQuery);
+
+  return {
+    setDark(isDark: boolean) {
+      mediaQuery.matches = isDark;
+      const event = { matches: isDark, media: mediaQuery.media } as MediaQueryListEvent;
+      listeners.forEach((listener) => listener(event));
+    },
+  };
 }
 
 async function hydrateWithStoredValue(value: string | null) {
@@ -89,6 +107,54 @@ describe("ThemeProvider and Navigation hydration", () => {
       expect(consoleError).not.toHaveBeenCalled();
     }
   );
+
+  it.each([
+    [false, "light", "dark", "moon"],
+    [true, "dark", "light", "sun"],
+  ])(
+    "resolves a stored system theme when the dark preference is %s",
+    async (isDark, currentTheme, nextTheme, icon) => {
+      mockSystemTheme(isDark);
+      const { container, root } = await hydrateWithStoredValue("system");
+      roots.push(root);
+
+      const toggle = container.querySelector(
+        `button[aria-label="Switch to ${nextTheme} theme"]`
+      ) as HTMLButtonElement;
+      expect(document.documentElement.classList.contains(currentTheme)).toBe(true);
+      expect(toggle).not.toBeNull();
+      expect(toggle.querySelector(`.lucide-${icon}`)).not.toBeNull();
+
+      fireEvent.click(toggle);
+
+      expect(document.documentElement.classList.contains(nextTheme)).toBe(true);
+      expect(window.localStorage.getItem(STORAGE_KEY)).toBe(nextTheme);
+    }
+  );
+
+  it("updates the resolved system theme when the media-query preference changes", async () => {
+    const systemTheme = mockSystemTheme(false);
+    const { container, root } = await hydrateWithStoredValue("system");
+    roots.push(root);
+
+    expect(
+      container.querySelector('button[aria-label="Switch to dark theme"] .lucide-moon')
+    ).not.toBeNull();
+
+    act(() => systemTheme.setDark(true));
+
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    expect(
+      container.querySelector('button[aria-label="Switch to light theme"] .lucide-sun')
+    ).not.toBeNull();
+
+    act(() => systemTheme.setDark(false));
+
+    expect(document.documentElement.classList.contains("light")).toBe(true);
+    expect(
+      container.querySelector('button[aria-label="Switch to dark theme"] .lucide-moon')
+    ).not.toBeNull();
+  });
 
   it("falls back to the default theme for an invalid stored value", async () => {
     const { container, root } = await hydrateWithStoredValue("sepia");
