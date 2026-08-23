@@ -7,21 +7,23 @@ import Link from "next/link";
 import { useTheme } from "../theme-provider";
 import { LinkButton } from "./link-button";
 
+const subscribeToHydration = () => () => {};
+
 export function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
-  const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  const { resolvedTheme, setTheme } = useTheme();
+  const mounted = React.useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false
+  );
 
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
   };
 
   const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
+    setTheme(resolvedTheme === "dark" ? "light" : "dark");
   };
 
   return (
@@ -48,9 +50,9 @@ export function Navigation() {
                     size="icon"
                     className="flex items-center gap-2 peer"
                     onClick={toggleTheme}
-                    aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+                    aria-label={`Switch to ${resolvedTheme === "dark" ? "light" : "dark"} theme`}
                   >
-                    {theme === "dark" ? (
+                    {resolvedTheme === "dark" ? (
                       <>
                         <Sun className="h-4 w-4" aria-hidden="true" />
                         <span className="sr-only">Switch to light theme</span>
@@ -67,7 +69,7 @@ export function Navigation() {
                     role="tooltip"
                     style={{ maxWidth: "calc(100vw - 2rem)" }}
                   >
-                    Switch to {theme === "dark" ? "light" : "dark"} theme
+                    Switch to {resolvedTheme === "dark" ? "light" : "dark"} theme
                   </div>
                 </div>
               </div>
