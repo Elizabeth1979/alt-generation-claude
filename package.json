@@ -12,7 +12,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "jest",
-    "test:a11y": "jest --testPathPattern=.*\\.a11y\\.test\\.(ts|tsx)$"
+    "test:a11y": "jest --testPathPattern='.*\\.a11y\\.test\\.(ts|tsx)$'"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.120.0",

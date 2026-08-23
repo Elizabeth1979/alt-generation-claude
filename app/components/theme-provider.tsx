@@ -22,17 +22,35 @@ const initialState: ThemeProviderState = {
 
 const ThemeProviderContext = createContext<ThemeProviderState>(initialState);
 
+const isTheme = (value: string | null): value is Theme =>
+  value === "dark" || value === "light" || value === "system";
+
 export function ThemeProvider({
   children,
   defaultTheme = "system",
   storageKey = "ui-theme",
   ...props
 }: ThemeProviderProps) {
-  const [theme, setTheme] = useState<Theme>(() => {
-    if (typeof window === "undefined") return defaultTheme;
+  const [theme, setTheme] = useState<Theme>(defaultTheme);
 
-    return (localStorage.getItem(storageKey) as Theme | null) ?? defaultTheme;
-  });
+  useEffect(() => {
+    let cancelled = false;
+
+    try {
+      const storedTheme = window.localStorage.getItem(storageKey);
+      if (isTheme(storedTheme)) {
+        queueMicrotask(() => {
+          if (!cancelled) setTheme(storedTheme);
+        });
+      }
+    } catch {
+      // Storage can be unavailable due to browser privacy or security settings.
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [storageKey]);
 
   useEffect(() => {
     const root = window.document.documentElement;
@@ -67,7 +85,11 @@ export function ThemeProvider({
   const value = {
     theme,
     setTheme: (theme: Theme) => {
-      localStorage.setItem(storageKey, theme);
+      try {
+        window.localStorage.setItem(storageKey, theme);
+      } catch {
+        // The in-memory theme should still update when storage is unavailable.
+      }
       setTheme(theme);
     },
   };
