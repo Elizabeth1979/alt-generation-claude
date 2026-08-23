@@ -7,14 +7,16 @@ import Link from "next/link";
 import { useTheme } from "../theme-provider";
 import { LinkButton } from "./link-button";
 
+const subscribeToHydration = () => () => {};
+
 export function Navigation() {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = React.useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false
+  );
 
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
